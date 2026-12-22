@@ -1,6 +1,67 @@
 ---
-# User-managed overrides for charts/all/rhoso-gitops.
-# Add only the keys you need to change from chart defaults
-# (charts/all/rhoso-gitops/values.yaml). Unspecified keys inherit
-# the chart defaults automatically.
-# See charts/all/rhoso-gitops/README.md for available keys and examples.
+# Validated Pattern override for the panther05 environment.
+# Copy into the `overrides/` directory of your rhoso-gitops fork.
+applications:
+  operator-dependencies:
+    targetRevision: main
+    kustomize:
+      components:
+        - "https://github.com/openstack-k8s-operators/gitops/components/argocd/hooks/postDelete/deploy-operators?ref=main"
+        - "https://github.com/openstack-k8s-operators/gitops/components/dependencies/provisioning-config?ref=main"
+        - "https://github.com/openstack-k8s-operators/gitops/components/argocd/annotations?ref=main"
+      patches:
+        - target:
+            kind: Job
+            name: clean-observability
+          patch: |-
+            [
+              {"op": "replace", "path": "/metadata/namespace", "value": "vp-gitops"},
+              {"op": "replace", "path": "/spec/template/spec/serviceAccountName", "value": "vp-gitops-argocd-application-controller"}
+            ]
+  openstack-operator:
+    # Points at the content-set FBC catalog (konflux) instead of the GA
+    # OperatorHub, same as the uni jobs / panther03: CatalogSource
+    # openstack-operator-index + IDMS + patched Subscription, snapshot
+    # 18.0.24-20261123.
+    repoURL: "https://gitlab.cee.redhat.com/mnietoji/panther05-gitops.git"
+    path: "environments/panther05/operator"
+    targetRevision: "main"
+  openstack-operator-cr:
+    targetRevision: main
+  openstack-secrets:
+    # Secrets are pre-created manually on the lab (see README); this app
+    # stays disabled.
+    enabled: false
+  openstack-networks:
+    enabled: true
+    repoURL: "https://gitlab.cee.redhat.com/mnietoji/panther05-gitops.git"
+    path: "environments/panther05/networking"
+    targetRevision: "main"
+  openstack-controlplane:
+    repoURL: "https://gitlab.cee.redhat.com/mnietoji/panther05-gitops.git"
+    path: "environments/panther05/controlplane"
+    targetRevision: "main"
+    kustomize:
+      patches:
+        - target:
+            kind: Job
+            name: ctlplane
+          patch: |-
+            [
+              {"op": "replace", "path": "/metadata/namespace", "value": "vp-gitops"},
+              {"op": "replace", "path": "/spec/template/spec/serviceAccountName", "value": "vp-gitops-argocd-application-controller"}
+            ]
+  openstack-dataplane:
+    repoURL: "https://gitlab.cee.redhat.com/mnietoji/panther05-gitops.git"
+    path: "environments/panther05/dataplane"
+    targetRevision: "main"
+    kustomize:
+      patches:
+        - target:
+            kind: Job
+            name: delete-services
+          patch: |-
+            [
+              {"op": "replace", "path": "/metadata/namespace", "value": "vp-gitops"},
+              {"op": "replace", "path": "/spec/template/spec/serviceAccountName", "value": "vp-gitops-argocd-application-controller"}
+            ]
